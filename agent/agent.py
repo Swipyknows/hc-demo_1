@@ -8,8 +8,10 @@ import time
 
 from agent.analysis import analyze, compare_uart, format_report
 from agent.console import AgentPrinter
-from agent.prompts import NUDGE, SYSTEM, initial_observation
+from agent.prompts import NUDGE, SYSTEM, budget_warning, initial_observation
 from tools.target import NO_FAULT
+
+BUDGET_WARNING_AT = 5          # remind the agent when this many steps are left without a patch
 
 
 def _tool(name, desc, props=None, required=()):
@@ -93,7 +95,8 @@ class Agent:
         hits = self.retriever(query)
         self.rag_queries.append({"query": query, "auto": auto,
                                  "hits": [{"source": h["source"], "page": h["page"],
-                                           "score": h["score"]} for h in hits]})
+                                           "score": h["score"], "text": h["text"]}
+                                          for h in hits]})
         if not hits:
             return "No relevant documentation found."
         return "\n\n".join(f"[{h['source']} p.{h['page']}]\n{h['text']}" for h in hits)
@@ -182,6 +185,11 @@ class Agent:
                                      "name": c["name"], "content": result})
                 if self.outcome == "FIXED" or self.attempts >= self.max_attempts:
                     break
+                left = self.max_steps - step
+                if left == BUDGET_WARNING_AT and not self.t.patches:
+                    warning = budget_warning(left)
+                    messages.append({"role": "user", "content": warning})
+                    record(step, "", "budget_warning", {}, warning)
         finally:
             self.t.stop()
             log.close()

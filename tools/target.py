@@ -40,6 +40,7 @@ BLOCKED_GDB = {"shell", "pipe", "python", "python-interactive", "pi", "py", "gui
                "detach", "disconnect", "kill", "quit", "q", "run", "r", "start", "starti",
                "attach", "monitor", "load", "save", "generate-core-file", "gcore", "tui",
                "edit", "alias", "init-if-undefined", "eval", "with", "commands"}
+EXPRESSION_GDB = {"p", "print", "output", "x", "inspect"}   # may contain '|' (bitwise OR)
 EXCEPTION_NAMES = {2: "NMI", 3: "HardFault", 4: "MemManage", 5: "BusFault", 6: "UsageFault",
                    11: "SVCall", 14: "PendSV", 15: "SysTick"}
 
@@ -156,7 +157,11 @@ class Target:
         (shell, scripting, file I/O) or detach/replace the target."""
         c = c.strip()
         first = re.split(r"[\s/]", c, maxsplit=1)[0].lower()
-        if not c or c[0] in "!|" or "|" in c or first in BLOCKED_GDB or first.startswith("-"):
+        if not c or c[0] in "!|" or first in BLOCKED_GDB or first.startswith("-"):
+            return f"REJECTED: '{c}' is not an allowed debugging command"
+        # '|' is a shell pipe only at the start of a command; inside print / x expressions it
+        # is bitwise OR. $_shell() (GDB >= 14) runs host commands from any expression.
+        if ("|" in c and first not in EXPRESSION_GDB) or "$_shell" in c:
             return f"REJECTED: '{c}' is not an allowed debugging command"
         if re.match(r"set\s+(logging|history|auto-load|pagination|confirm|remote)", c) \
                 or re.search(r"\b(apply|commands)\b", c):

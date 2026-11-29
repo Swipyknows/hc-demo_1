@@ -3,23 +3,14 @@
 MODEL and GEMINI_API_KEY are read from the environment or from .env (see .env.example).
 Set NO_COLOR=1 for plain output.
 """
-import json
 import os
 import sys
 import time
-import warnings
 
-if os.path.exists(".env"):                     # minimal .env loader; real env vars win
-    for line in open(".env"):
-        k, sep, v = line.strip().partition("=")
-        if sep and not k.startswith("#"):
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+from agent.runlog import load_env, quiet_libraries, save_run
 
-# Keep the terminal readable: no model-loading progress bars or library warnings
-os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
-os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-warnings.filterwarnings("ignore")
+load_env()
+quiet_libraries()
 
 from agent import console as c
 from agent.agent import run_agent
@@ -43,18 +34,6 @@ def approve(diff):
     c.block(diff, max_lines=60)
     answer = input("\n  " + c.style("Apply this patch? [y/N] ", "yellow", "bold"))
     return answer.strip().lower() == "y"
-
-
-def save_run(record):
-    """Store one demo run as results/runs/<case>_<timestamp>.json."""
-    os.makedirs("results/runs", exist_ok=True)
-    path = f"results/runs/{case['id']}_{time.strftime('%Y%m%d_%H%M%S')}.json"
-    try:
-        record["trace"] = [json.loads(l) for l in open("trace.jsonl")]
-    except (OSError, ValueError):
-        record["trace"] = []
-    json.dump(record, open(path, "w"), indent=2)
-    return path
 
 
 def show_summary(res, ev):
@@ -113,7 +92,7 @@ try:
     res = run_agent(t, litellm_chat, BUG, EXPECTED, approve=approve, retriever=retriever)
 except Exception as e:                # record failed runs too (e.g. API errors)
     record.update(error=f"{type(e).__name__}: {e}", seconds=round(time.time() - t0, 1))
-    path = save_run(record)
+    path = save_run(record, case["id"], "trace.jsonl")
     c.rule("RUN FAILED", "red")
     c.field("Error", record["error"], "red")
     c.field("Saved", path)
@@ -125,7 +104,7 @@ ev = evaluate(t.ws, case["id"])
 show_summary(res, ev)
 record.update(agent=res, seconds=round(time.time() - t0, 1),
               evaluation={k: ev[k] for k in ("verdict", "build", "status", "uart", "reason")})
-path = save_run(record)
+path = save_run(record, case["id"], "trace.jsonl")
 print()
 c.field("Saved", path, "dim")
 print()

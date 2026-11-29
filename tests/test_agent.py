@@ -150,6 +150,17 @@ def test_fault_triggers_automatic_doc_retrieval(tmp_path):
 
 
 @needs_qemu
+def test_budget_warning_when_steps_run_low_without_patch(tmp_path):
+    llm = FakeLLM([("read_uart", {})] * 6)
+    t = Target("fw/bug_001", str(tmp_path / "ws"))
+    res = Agent(t, llm, "bug", EXPECTED, max_steps=6, trace=str(tmp_path / "t.jsonl"),
+                verbose=False).run()
+    assert res["outcome"] == "STEP_LIMIT"
+    assert llm.seen[1].startswith("Only 5 steps remain")       # shown before step 2
+    assert sum("steps remain" in s for s in llm.seen) == 1     # only once
+
+
+@needs_qemu
 def test_agent_stops_at_attempt_limit(tmp_path):
     bad = ("apply_patch", {"path": "main.c", "old_text": '  uart_puts("init done\\n");',
                            "new_text": '  uart_puts("init  done\\n");', "root_cause": "x"})
