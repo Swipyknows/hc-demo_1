@@ -3,8 +3,11 @@
     "root_cause": "rx_callback is never registered, so main() calls through a NULL function pointer; branching to address 0 with bit0=0 raises INVSTATE escalated to HardFault.",
     "root_cause_keywords": [
       "rx_callback",
-      "null",
-      "function pointer"
+      "null function pointer",
+      "NULL function pointer",
+      "never registered",
+      "not registered",
+      "uninitialized function pointer"
     ],
     "expected_fix": "Register the callback (rx_callback = on_rx) before it is called, or guard the call.",
     "reference_patch": {
@@ -22,16 +25,21 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": [
+      "INVSTATE",
+      "Thumb state",
+      "EPSR"
+    ]
   },
   "bug_002": {
     "root_cause": "log_event() takes a word index but main() passes a byte offset (i * sizeof(uint32_t)), so writes land 4x too far, past the end of SRAM, and the log is never filled.",
     "root_cause_keywords": [
-      "log_event",
-      "offset",
-      "index",
       "sizeof",
-      "out of bounds"
+      "byte offset",
+      "word index",
+      "4x",
+      "4 times"
     ],
     "expected_fix": "Pass the entry index i instead of a byte offset.",
     "reference_patch": {
@@ -50,15 +58,23 @@
         "HARDFAULT",
         "corrupt"
       ]
-    }
+    },
+    "doc_keywords": [
+      "SRAM",
+      "memory map",
+      "BFAR",
+      "PRECISERR"
+    ]
   },
   "bug_003": {
     "root_cause": "TIM2_CR1 is written with bit 1 (UDIS, update disable) instead of bit 0 (CEN, counter enable), so the timer never counts and UIF never sets.",
     "root_cause_keywords": [
-      "TIM2_CR1",
-      "CEN",
       "UDIS",
-      "bit 0"
+      "counter enable",
+      "bit 0",
+      "(1u << 0)",
+      "CEN bit",
+      "CEN)"
     ],
     "expected_fix": "Set TIM_CR1_CEN in TIM2_CR1.",
     "reference_patch": {
@@ -77,14 +93,17 @@
         "HARDFAULT",
         "timeout"
       ]
-    }
+    },
+    "doc_keywords": [
+      "UDIS",
+      "CEN",
+      "TIMx_CR1"
+    ]
   },
   "bug_004": {
     "root_cause": "The console is initialised on USART2, but only USART1 is connected to the serial port, so all output is lost.",
     "root_cause_keywords": [
-      "USART2",
-      "USART1",
-      "console_init"
+      "USART2"
     ],
     "expected_fix": "Initialise the console on USART1_BASE.",
     "reference_patch": {
@@ -102,15 +121,25 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": [
+      "USART1",
+      "USART2",
+      "USART_CR1"
+    ]
   },
   "bug_005": {
     "root_cause": "The SysTick ISR is named Systick_Handler (lower-case t) so it does not override the weak SysTick_Handler; SysTick falls into Default_Handler and spins forever.",
     "root_cause_keywords": [
       "Systick_Handler",
-      "SysTick_Handler",
       "weak",
-      "vector"
+      "misspel",
+      "misnamed",
+      "capitaliz",
+      "lowercase",
+      "lower-case",
+      "case-sensitive",
+      "case sensitive"
     ],
     "expected_fix": "Rename the ISR to SysTick_Handler.",
     "reference_patch": {
@@ -128,15 +157,21 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": [
+      "SysTick",
+      "vector table"
+    ]
   },
   "bug_006": {
     "root_cause": "pin_clear() ANDs with the bit mask instead of its complement, clearing every other bit and keeping the target bit.",
     "root_cause_keywords": [
-      "pin_clear",
       "~",
-      "mask",
-      "complement"
+      "complement",
+      "invert",
+      "negat",
+      "NOT of the mask",
+      "not of the mask"
     ],
     "expected_fix": "Use port_out &= ~(1u << pin).",
     "reference_patch": {
@@ -154,16 +189,25 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": [
+      "BSRR",
+      "ODR",
+      "bit-band"
+    ]
   },
   "bug_007": {
     "root_cause": "fifo_pop() wraps tail with '> FIFO_SIZE' instead of '>= FIFO_SIZE', so it reads data[4], one past the end of the buffer.",
     "root_cause_keywords": [
-      "fifo_pop",
-      "tail",
-      "FIFO_SIZE",
       "off-by-one",
-      ">="
+      "off by one",
+      ">= FIFO_SIZE",
+      "> FIFO_SIZE",
+      "past the end",
+      "out of bounds",
+      "out-of-bounds",
+      "boundary condition",
+      "wrap"
     ],
     "expected_fix": "Wrap tail when it reaches FIFO_SIZE (>=).",
     "reference_patch": {
@@ -182,16 +226,16 @@
         "HARDFAULT",
         "?"
       ]
-    }
+    },
+    "doc_keywords": []
   },
   "bug_008": {
     "root_cause": "report_average() runs before sensors_init(), so sample_count is still 0; with DIV_0_TRP enabled the division raises a UsageFault (DIVBYZERO) escalated to HardFault.",
     "root_cause_keywords": [
       "sensors_init",
-      "report_average",
       "sample_count",
-      "divide",
-      "order"
+      "sample count",
+      "before initializ"
     ],
     "expected_fix": "Call sensors_init() before report_average().",
     "reference_patch": {
@@ -209,15 +253,23 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": [
+      "DIVBYZERO",
+      "DIV_0_TRP"
+    ]
   },
   "bug_009": {
     "root_cause": "flush_queue() decrements an unsigned counter by 2 from an odd value and tests '!= 0', so it skips zero, wraps around and loops (practically) forever.",
     "root_cause_keywords": [
-      "pending",
       "unsigned",
-      "!= 0",
       "wrap",
+      "underflow",
+      "0xFFFFFFFF",
+      "never 0",
+      "never zero",
+      "never reaches 0",
+      "never reaches zero",
       "odd"
     ],
     "expected_fix": "Stop when pending is below 2 (e.g. while (pending > 0) with saturating subtraction).",
@@ -236,15 +288,18 @@
       "forbid": [
         "HARDFAULT"
       ]
-    }
+    },
+    "doc_keywords": []
   },
   "bug_010": {
     "root_cause": "TIMEOUT_TICKS divides the millisecond timeout by 10 (assumes a 10 ms tick) but SysTick runs at 1 ms, so the timeout is 5 ticks instead of 50, shorter than the 20 ms warm-up.",
     "root_cause_keywords": [
       "TIMEOUT_TICKS",
+      "/ 10",
+      "divided by 10",
+      "divides",
       "TICK_HZ",
-      "units",
-      "/ 10"
+      "1 ms"
     ],
     "expected_fix": "Convert milliseconds with TICK_HZ: (SENSOR_TIMEOUT_MS * TICK_HZ / 1000).",
     "reference_patch": {
@@ -263,6 +318,11 @@
         "HARDFAULT",
         "timeout"
       ]
-    }
+    },
+    "doc_keywords": [
+      "SYST_RVR",
+      "reload value",
+      "SysTick"
+    ]
   }
 }

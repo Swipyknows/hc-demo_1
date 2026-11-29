@@ -53,9 +53,15 @@ def test_patch_apply_and_revert(t):
 
 @pytest.mark.parametrize("c", ["shell ls", "!ls", "python print(1)", "pipe bt | cat",
                                "thread apply all shell id", "dump memory /tmp/x 0 4",
-                               "set logging on", "source x.gdb", "-exec-run", "kill", "file /bin/sh"])
+                               "set logging on", "source x.gdb", "-exec-run", "kill", "file /bin/sh",
+                               'p $_shell("id")', 'output $_shell("touch /tmp/x")',
+                               "bt | cat", "| bt | cat"])
 def test_gdb_command_rejects_escapes(t, c):
     assert t.gdb_command(c).startswith("REJECTED")
+
+
+def test_gdb_command_allows_bitwise_or_in_expressions(t):
+    assert not t.gdb_command("p/x 0x10 | 1").startswith("REJECTED")    # target not running
 
 
 def test_check_uart_order_and_forbid():

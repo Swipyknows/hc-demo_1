@@ -18,6 +18,7 @@ def litellm_chat(messages, tools):
     litellm.suppress_debug_info = True   # no "Give Feedback / Get Help" banners on retries
     r = litellm.completion(
         model=os.environ["MODEL"], messages=messages, tools=tools, num_retries=6,
+        timeout=120,                 # a stalled request is retried instead of hanging
     )
     m = r.choices[0].message
     calls = [
@@ -25,3 +26,15 @@ def litellm_chat(messages, tools):
         for c in (m.tool_calls or [])
     ]
     return {"content": m.content or "", "tool_calls": calls}
+
+
+def parse_json_reply(text):
+    """First JSON object in an LLM reply (tolerates ```json fences and surrounding text)."""
+    import re
+
+    text = re.sub(r"```(?:json)?", "", text or "")
+    start = text.find("{")
+    if start < 0:
+        raise ValueError("no JSON object in reply")
+    obj, _ = json.JSONDecoder().raw_decode(text[start:])
+    return obj

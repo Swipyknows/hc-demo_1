@@ -37,9 +37,12 @@ init done
 - **RAG:** PyMuPDF, Sentence Transformers (`all-MiniLM-L6-v2`), ChromaDB
 - **Environment:** uv
 - **Testing:** Pytest
-- **Future Interface:** Streamlit
+- **Interface:** CLI and Streamlit dashboard
 
 ## Architecture
+
+Detailed diagrams (system, agent loop, fault detection, RAG, evaluation) are in
+[docs/architecture.md](docs/architecture.md).
 
 ```text
 Firmware + Bug Description
@@ -63,6 +66,8 @@ Rebuild -> Execute -> Hidden Evaluation
 agent/
   agent.py            Agent loop and its 9 tools
   analysis.py         Source + runtime evidence report (UART vs expected, fault, source context)
+  console.py          Terminal output formatting
+  runlog.py           .env loading, saving runs
   prompts.py          System prompt and initial observation
   llm.py              Gemini via LiteLLM
 rag/
@@ -75,6 +80,14 @@ evaluator/
   hidden_check.py     Independent verifier (hidden from the agent)
   cases.json          Hidden root causes, reference fixes, verification conditions
   benchmark.py        Validates that every case reproduces and its reference fix passes
+  experiments.py      Experiment A (basic LLM) vs. B (agentic system)
+  metrics.py          Evaluation metrics
+dashboard/
+  app.py              Streamlit dashboard
+docs/
+  architecture.md     Architecture diagrams
+  report.md           Project report and results
+  demo.md             Demonstration steps
 fw/
   common/             Shared startup.c, board.h, link.ld, Makefile (read-only for the agent)
   bug_XXX/            main.c (editable) + case.json (bug report, expected output)
@@ -82,7 +95,7 @@ tools/
   target.py           QEMU/GDB lifecycle and agent tools
   gdb_session.py      Manual debugging session for one case
 tests/                Pytest unit + QEMU integration tests
-results/              Benchmark results; results/runs/ holds one JSON per agent run
+results/              experiments.json/.csv, benchmark validation; results/runs/ = one JSON per agent run
 run_demo.py           Demo entry point
 ```
 
@@ -114,7 +127,7 @@ evaluation workspace, so the verdict cannot be influenced by other files.
 | `start()` / `stop()` | Boot QEMU halted, attach GDB (free port, connect retry, clean shutdown) |
 | `run(seconds)` | Run and return `HARDFAULT`, `UNHANDLED_EXCEPTION` or `NO_FAULT`; CPU is always halted afterwards |
 | `read_uart()` | UART output captured from USART1 |
-| `gdb_command(cmd)` | Sandboxed GDB access (shell, scripting and file I/O commands are rejected) |
+| `gdb_command(cmd)` | Sandboxed GDB access (shell, `$_shell()`, scripting, file I/O and target-control commands are rejected) |
 | `registers()` / `backtrace()` | Core registers and call stack |
 | `fault_registers()` | Decoded CFSR/HFSR/MMFAR/BFAR, active exception, stacked frame, faulting PC with source line |
 | `read_source(path)` / `list_sources()` | Read firmware sources with line numbers |
@@ -146,7 +159,8 @@ One agent (Gemini via LiteLLM) runs the loop **Observe -> Analyze -> Debug -> Fi
 | `apply_patch()` | Apply a human-approved patch to `main.c` |
 | `verify_fix()` | Rebuild and test against the expected output |
 
-Limits: at most 3 failed fix attempts and 25 steps per run. The independent hidden
+Limits: at most 3 failed fix attempts and 25 steps per run; with 5 steps left and no patch
+applied, the agent is told to act on its best hypothesis. The independent hidden
 evaluator then judges the result.
 
 ## Knowledge Base (RAG)
@@ -214,6 +228,31 @@ call with its reasoning, result and duration; patches shown as coloured diffs),
 
 Each run prints the agent's root cause and the hidden evaluator's verdict, and is saved
 to `results/runs/<case>_<timestamp>.json` (patch, verdict, documentation queries, trace).
+
+## Dashboard
+
+```bash
+uv run streamlit run dashboard/app.py      # then open http://localhost:8501
+```
+
+- **Debugging runs:** any saved run (`results/runs/`) with the bug description, firmware
+  source, compilation result, UART output, GDB information, AI diagnosis, suggested patch
+  and verification result.
+- **Experiments:** the Experiment A vs. B comparison.
+
+## Experiments
+
+```bash
+uv run python -m evaluator.experiments               # A and B on all 10 cases
+uv run python -m evaluator.experiments --exp B bug_003   # re-run one case
+```
+
+- **A, basic LLM:** one LLM call with the bug report, expected output and `main.c`.
+- **B, agentic system:** the full agent with QEMU, GDB, RAG and verification.
+
+Both are judged by the same hidden evaluator. Results are saved to
+`results/experiments.json` and `results/experiments.csv`; the report is in
+[docs/report.md](docs/report.md). Metric definitions are in `evaluator/metrics.py`.
 
 ## Verification
 

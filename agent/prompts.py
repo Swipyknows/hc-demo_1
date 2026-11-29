@@ -23,6 +23,8 @@ Rules:
   handler and fell into Default_Handler), NO_FAULT (still running when the run window ended;
   the program may still be hung or print wrong data).
 - Be concise in your reasoning. Always use a tool; the run ends when verify_fix passes.
+- Steps are limited. Once the evidence supports a hypothesis, apply a fix and verify it;
+  a failed verification gives you new evidence.
 """
 
 
@@ -34,6 +36,29 @@ def initial_observation(bug_report, expected, source, evidence, docs=None):
     if docs:
         text += f"\n\nRELEVANT DOCUMENTATION (retrieved automatically for this fault):\n{docs}"
     return text
+
+
+BASELINE_SYSTEM = """You are an embedded-firmware engineer. The target is an ARM Cortex-M3
+(STM32F205) running bare-metal C firmware; USART1 is the serial console. You are given a bug
+report, the expected serial output and main.c. You cannot run or debug the firmware.
+
+Find the root cause and give the smallest fix to main.c. Reply with ONLY a JSON object:
+{"root_cause": "1-2 sentences",
+ "old_text": "exact text copied from main.c that must be replaced (must occur exactly once)",
+ "new_text": "the replacement text"}
+"""
+
+
+def baseline_prompt(bug_report, expected, source):
+    """Experiment A input: bug report + source only (no runtime evidence, tools or RAG)."""
+    return (f"BUG REPORT:\n{bug_report}\n\n"
+            f"EXPECTED UART OUTPUT (in order):\n" + "\n".join(expected) + "\n\n"
+            f"main.c:\n```c\n{source}\n```")
+
+
+def budget_warning(left):
+    return (f"Only {left} steps remain and no fix has been applied yet. Stop gathering "
+            "evidence: apply_patch with your best-supported hypothesis now, then verify_fix.")
 
 
 NUDGE = "Continue: use a tool (gather evidence, apply_patch, or verify_fix)."
