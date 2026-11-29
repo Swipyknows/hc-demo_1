@@ -30,7 +30,7 @@ def approve(diff):
     if "--auto" in sys.argv:
         return True
     print(diff)
-    return input("Apply this patch? [y/N] ").lower() == "y"
+    return input("Apply this patch? [Y/N] ").lower() == "y"
 
 
 def save_run(record):
