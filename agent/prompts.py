@@ -26,11 +26,14 @@ Rules:
 """
 
 
-def initial_observation(bug_report, expected, source, evidence):
-    return (f"BUG REPORT:\n{bug_report}\n\n"
+def initial_observation(bug_report, expected, source, evidence, docs=None):
+    text = (f"BUG REPORT:\n{bug_report}\n\n"
             f"EXPECTED UART OUTPUT (in order):\n" + "\n".join(expected) + "\n\n"
             f"SOURCE main.c:\n{source}\n\n"
             f"EVIDENCE (build + run in QEMU, analysed):\n{evidence}")
+    if docs:
+        text += f"\n\nRELEVANT DOCUMENTATION (retrieved automatically for this fault):\n{docs}"
+    return text
 
 
 NUDGE = "Continue: use a tool (gather evidence, apply_patch, or verify_fix)."

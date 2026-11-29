@@ -1,0 +1,152 @@
+{
+  "case": "bug_008",
+  "model": "gemini/gemini-3.1-flash-lite",
+  "bug_report": "The board crashes while printing the sensor average during start-up.",
+  "expected_output": [
+    "boot ok",
+    "avg 25",
+    "init done"
+  ],
+  "rag": true,
+  "started": "2026-11-29 06:08:17",
+  "agent": {
+    "outcome": "FIXED",
+    "steps": 4,
+    "fix_attempts": 1,
+    "root_cause": "The code was calling report_average() before sensors_init(), resulting in a division by zero because sample_count was still 0.",
+    "patch": "--- a/main.c\n+++ b/main.c\n@@ -33,8 +33,8 @@\n   SCB_CCR |= SCB_CCR_DIV_0_TRP;          /* safety: trap on divide-by-zero */\n   USART_CR1(USART1_BASE) = USART_CR1_UE | USART_CR1_TE;\n   uart_puts(\"boot ok\\n\");\n+  sensors_init();\n   report_average();\n-  sensors_init();\n   uart_puts(\"init done\\n\");\n   for (;;);\n }\n",
+    "rag_queries": [
+      {
+        "query": "HardFault DIVBYZERO FORCED fault exception cause status register",
+        "auto": true,
+        "hits": [
+          {
+            "source": "Keil AN209 Fault Exceptions",
+            "page": 7,
+            "score": 0.658
+          },
+          {
+            "source": "PM0056 Cortex-M3 Programming Manual",
+            "page": 40,
+            "score": 0.627
+          },
+          {
+            "source": "Cortex-M3 Generic User Guide",
+            "page": 42,
+            "score": 0.614
+          },
+          {
+            "source": "PM0056 Cortex-M3 Programming Manual",
+            "page": 145,
+            "score": 0.596
+          }
+        ]
+      }
+    ],
+    "initial_evidence": {
+      "build": "OK",
+      "warnings": [],
+      "status": "HARDFAULT",
+      "uart": "boot ok\navg ",
+      "uart_check": {
+        "ok": false,
+        "matched": [
+          "boot ok"
+        ],
+        "missing": [
+          "avg 25",
+          "init done"
+        ],
+        "first_missing": "avg 25",
+        "unexpected": [
+          "avg"
+        ],
+        "last_line": "avg"
+      },
+      "backtrace": "#0  HardFault_Handler () at startup.c:21\n#1  <signal handler called>\n#2  0x0800026a in report_average () at main.c:27\n#3  0x080002b6 in main () at main.c:36",
+      "fault": {
+        "CFSR": "0x2000000",
+        "HFSR": "0x40000000",
+        "active_flags": [
+          "DIVBYZERO",
+          "FORCED"
+        ],
+        "exception": "HardFault",
+        "faulting_pc": "0x800026a",
+        "faulting_location": "report_average + 54 in section .text main.c:27",
+        "caller_lr": "0x800017d",
+        "caller_location": "uart_puts + 24 in section .text main.c:4"
+      }
+    },
+    "seconds": 116.6
+  },
+  "seconds": 123.5,
+  "evaluation": {
+    "verdict": "PASS",
+    "build": "SUCCESS",
+    "status": "NO_FAULT",
+    "uart": "boot ok\navg 25\ninit done\n",
+    "reason": "expected behaviour observed"
+  },
+  "trace": [
+    {
+      "step": 0,
+      "thought": "initial observation",
+      "tool": "analyze",
+      "args": {},
+      "result": "BUILD: OK\nRUN STATUS: HARDFAULT\nUART OUTPUT: 'boot ok\\navg '\nEXPECTED LINES: ['boot ok', 'avg 25', 'init done']\nUART CHECK: missing ['avg 25', 'init done'] (output stops after 'avg')\nUNEXPECTED UART LINES: ['avg']\nFAULT: CFSR=0x2000000, HFSR=0x40000000, active_flags=['DIVBYZERO', 'FORCED'], exception=HardFault, faulting_pc=0x800026a, faulting_location=report_average + 54 in section .text main.c:27, caller_lr=0x800017d, caller_location=uart_puts + 24 in section .text main.c:4\nBACKTRACE:\n#0  HardFault_Handler () at startup.c:21\n#1  <signal handler called>\n#2  0x0800026a in report_average () at main.c:27\n#3  0x080002b6 in main () at main.c:36\nSOURCE AROUND main.c:27:\n  23: {\n  24:   uint32_t total = 0;\n  25:   for (uint32_t i = 0; i < 4; i++) total += samples[i];\n  26:   uart_puts(\"avg \");\n> 27:   uart_putu(total / sample_count);\n  28:   uart_puts(\"\\n\");\n  29: }\n  30: \n  31: int main(void)\nSOURCE AROUND main.c:4:\n  1: #include \"board.h\"\n  2: \n  3: static void uart_putc(char c) { USART_DR(USART1_BASE) = c; }\n> 4: static void uart_puts(const char *s) { while (*s) uart_putc(*s++); }\n  5: static void uart_putu(uint32_t v)\n  6: {\n  7:   char b[11]; int i = 10; b[i] = 0;\n  8:   do { b[--i] = '0' + v % 10; v /= 10; } while (v);",
+      "t": 6.73
+    },
+    {
+      "step": 0,
+      "thought": "fault documentation",
+      "tool": "retrieve_docs",
+      "args": {
+        "query": "HardFault DIVBYZERO FORCED fault exception cause status register"
+      },
+      "result": "[Keil AN209 Fault Exceptions p.7]\nation  defined content \n\nABFSR \n\n0xE000ED3C  Auxiliary BusFault Status Register. Only for  Cortex-M7 \n\nHardFault Status Register HSFR Register \n\nFigure 3 Bit assignments of the SCB->HSFR register  The Hard Fault status register indicates an incorrect usage of a CPU instruction and has following status bits:  VECTTBL:  Indicates a Bus Fault on a vector table read during exception processing:  0 = no Bus Fault on vector table read  1 = Bus Fault on vector table read.  When this bit is set, the PC value stacked for the exception return points to the instruction  that was preempted by the exception. This error is always a Hard Fault.  FORCED:  Indicates a forced Hard Fault, generated by escalation of a fault with configurable priority that  cannot be handled, either because of priority or because it is disabled:  0 = no forced Hard Fault  1 = forced Hard Fault.  When this bit is set, the Hard Fault handler must read the other fault status registers to find  the cause of the fault.\n\n[PM0056 Cortex-M3 Programming Manual p.40]\na hard fault. This means that if a corrupted stack causes a fault, the  fault handler executes even though the stack push for the handler failed. The fault handler  operates but the stack contents are corrupted. Table 18. Faults  Fault Handler Bit name Fault status register Bus error on a vector read Hard fault VECTTBL Hard fault status register  (SCB_HFSR) on page 145 Fault escalated to a hard fault FORCED Bus error: Bus fault  - - During exception stacking STKERR Configurable fault status register  (SCB_CFSR) on page 142 During exception unstacking UNSTKERR During instruction prefetch IBUSERR Precise data bus error PRECISERR Imprecise data bus error IMPRECISERR Attempt to access a coprocessor Usage fault NOCP Configurable fault status register  (SCB_CFSR) on page 142 Undefined instruction UNDEFINSTR Attempt to enter an invalid  instruction set state (1) INVSTATE Invalid EXC_RETURN value INVPC Illegal unaligned load or store UNALIGNED Divide By 0 DIVBYZERO 1. Attempting to use an\n\n[Cortex-M3 Generic User Guide p.42]\nes  not escalate to a HardFault. This means that if a corrupted stack causes a fault, the fault handler  executes even though the stack push for the handler failed. The fault handler operates but the  stack contents are corrupted. Note  Only Reset and NMI can preempt the fixed priority HardFault. A HardFault can preempt any  exception other than Reset, NMI, or another HardFault. Invalid EXC_RETURN value UsageFault INVPC UsageFault Status Register on page 4-28 Illegal unaligned load or store UNALIGNED Divide By 0 DIVBYZERO a. Occurs on an access to an XN region even if the processor does not include an MPU or if the MPU is disabled. b. Attempting to use an instruction set other than the Thumb instruction set or returns to a non load/store-multiple instruction with ICI  continuation. Table 2-18 Faults (continued) Fault Handler Bit name Fault status register\n\n[PM0056 Cortex-M3 Programmin",
+      "t": 8.17
+    },
+    {
+      "step": 1,
+      "thought": "",
+      "tool": "read_source",
+      "args": {
+        "path": "main.c"
+      },
+      "result": "1: #include \"board.h\"\n2: \n3: static void uart_putc(char c) { USART_DR(USART1_BASE) = c; }\n4: static void uart_puts(const char *s) { while (*s) uart_putc(*s++); }\n5: static void uart_putu(uint32_t v)\n6: {\n7:   char b[11]; int i = 10; b[i] = 0;\n8:   do { b[--i] = '0' + v % 10; v /= 10; } while (v);\n9:   uart_puts(&b[i]);\n10: }\n11: \n12: /* Sensor bank */\n13: static uint32_t samples[4];\n14: static uint32_t sample_count;\n15: \n16: static void sensors_init(void)\n17: {\n18:   samples[0] = 20; samples[1] = 24; samples[2] = 26; samples[3] = 30;\n19:   sample_count = 4;\n20: }\n21: \n22: static void report_average(void)\n23: {\n24:   uint32_t total = 0;\n25:   for (uint32_t i = 0; i < 4; i++) total += samples[i];\n26:   uart_puts(\"avg \");\n27:   uart_putu(total / sample_count);\n28:   uart_puts(\"\\n\");\n29: }\n30: \n31: int main(void)\n32: {\n33:   SCB_CCR |= SCB_CCR_DIV_0_TRP;          /* safety: trap on divide-by-zero */\n34:   USART_CR1(USART1_BASE) = USART_CR1_UE | USART_CR1_TE;\n35:   uart_puts(\"boot ok\\n\");\n36:   report_average();\n37:   sensors_init();\n38:   uart_puts(\"init done\\n\");\n39:   for (;;);\n40: }",
+      "t": 104.4
+    },
+    {
+      "step": 2,
+      "thought": "",
+      "tool": "gdb_command",
+      "args": {
+        "command": "p sample_count"
+      },
+      "result": "$1 = 0\n",
+      "t": 106.49
+    },
+    {
+      "step": 3,
+      "thought": "",
+      "tool": "apply_patch",
+      "args": {
+        "path": "main.c",
+        "new_text": "  sensors_init();\n  report_average();\n  uart_puts(\"init done\\n\");",
+        "old_text": "  report_average();\n  sensors_init();\n  uart_puts(\"init done\\n\");",
+        "root_cause": "The code was calling report_average() before sensors_init(), resulting in a division by zero because sample_count was still 0."
+      },
+      "result": "PATCH APPLIED:\n--- a/main.c\n+++ b/main.c\n@@ -33,8 +33,8 @@\n   SCB_CCR |= SCB_CCR_DIV_0_TRP;          /* safety: trap on divide-by-zero */\n   USART_CR1(USART1_BASE) = USART_CR1_UE | USART_CR1_TE;\n   uart_puts(\"boot ok\\n\");\n+  sensors_init();\n   report_average();\n-  sensors_init();\n   uart_puts(\"init done\\n\");\n   for (;;);\n }\n\nNow call verify_fix.",
+      "t": 108.14
+    },
+    {
+      "step": 4,
+      "thought": "",
+      "tool": "verify_fix",
+      "args": {},
+      "result": "VERIFY: PASS\nBUILD: OK\nRUN STATUS: NO_FAULT\nUART OUTPUT: 'boot ok\\navg 25\\ninit done\\n'\nEXPECTED LINES: ['boot ok', 'avg 25', 'init done']\nUART CHECK: all expected lines present\nCPU HALTED AT (end of run window): main + 44 in section .text main.c:39\nBACKTRACE:\n#0  main () at main.c:39\nSOURCE AROUND main.c:39:\n  35:   uart_puts(\"boot ok\\n\");\n  36:   sensors_init();\n  37:   report_average();\n  38:   uart_puts(\"init done\\n\");\n> 39:   for (;;);\n  40: }",
+      "t": 116.56
+    }
+  ]
+}

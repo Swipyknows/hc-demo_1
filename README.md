@@ -126,7 +126,9 @@ evaluation workspace, so the verdict cannot be influenced by other files.
 One agent (Gemini via LiteLLM) runs the loop **Observe -> Analyze -> Debug -> Fix -> Verify**:
 
 1. **Observe** (automatic): read `main.c`, build, run in QEMU, and produce the evidence
-   report from `agent/analysis.py`.
+   report from `agent/analysis.py`. If the run faulted, documentation for the exception and
+   its active fault bits (e.g. `HardFault INVSTATE FORCED`) is retrieved from the RAG index
+   and added to the first prompt.
 2. **Analyze / Debug**: the LLM reasons over the evidence and calls tools for more.
 3. **Fix**: `apply_patch` with a stated root cause; a human approves every patch.
 4. **Verify**: `verify_fix` rebuilds, reruns and checks the expected UART output.
@@ -203,6 +205,12 @@ uv run python run_demo.py bug_001
 
 - `--auto` applies patches without manual approval.
 - `--no-rag` disables documentation retrieval.
+- `NO_COLOR=1` turns off colours (also off automatically when output is redirected).
+
+The terminal output is split into sections: **OBSERVE** (build + QEMU evidence and any
+automatically retrieved fault documentation), **AGENT LOOP** (one numbered entry per tool
+call with its reasoning, result and duration; patches shown as coloured diffs),
+**AGENT RESULT** and **HIDDEN EVALUATOR** (UART output and the final verdict).
 
 Each run prints the agent's root cause and the hidden evaluator's verdict, and is saved
 to `results/runs/<case>_<timestamp>.json` (patch, verdict, documentation queries, trace).
