@@ -1,8 +1,42 @@
 [
   {
+    "case": "bug_001",
+    "valid": true,
+    "seconds": 12.8,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "HARDFAULT",
+      "uart": "boot ok\n",
+      "reason": "runtime status HARDFAULT"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nrx ok\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_002",
+    "valid": true,
+    "seconds": 13.4,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nlog corrupt\ninit done\n",
+      "reason": "missing or out of order: 'log ok'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nlog ok\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
     "case": "bug_003",
     "valid": true,
-    "seconds": 13.7,
+    "seconds": 13.3,
     "buggy": {
       "verdict": "FAIL",
       "status": "NO_FAULT",
@@ -13,6 +47,125 @@
       "verdict": "PASS",
       "status": "NO_FAULT",
       "uart": "boot ok\ntick ok\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_004",
+    "valid": true,
+    "seconds": 13.2,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "",
+      "reason": "missing or out of order: 'boot ok'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nconsole ready\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_005",
+    "valid": true,
+    "seconds": 12.7,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "UNHANDLED_EXCEPTION",
+      "uart": "boot ok\n",
+      "reason": "runtime status UNHANDLED_EXCEPTION"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\ntick ok\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_006",
+    "valid": true,
+    "seconds": 13.4,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nled=1 buzzer=0\ninit done\n",
+      "reason": "missing or out of order: 'led=0 buzzer=1'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nled=0 buzzer=1\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_007",
+    "valid": true,
+    "seconds": 13.3,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "boot ok\ndata: abcd?e\ninit done\n",
+      "reason": "missing or out of order: 'data: abcdef'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\ndata: abcdef\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_008",
+    "valid": true,
+    "seconds": 12.5,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "HARDFAULT",
+      "uart": "boot ok\navg ",
+      "reason": "runtime status HARDFAULT"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\navg 25\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_009",
+    "valid": true,
+    "seconds": 13.4,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "boot ok\n",
+      "reason": "missing or out of order: 'batches 3'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nbatches 3\ninit done\n",
+      "reason": "expected behaviour observed"
+    }
+  },
+  {
+    "case": "bug_010",
+    "valid": true,
+    "seconds": 13.3,
+    "buggy": {
+      "verdict": "FAIL",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nsensor timeout\ninit done\n",
+      "reason": "missing or out of order: 'sensor ready'"
+    },
+    "fixed": {
+      "verdict": "PASS",
+      "status": "NO_FAULT",
+      "uart": "boot ok\nsensor ready\ninit done\n",
       "reason": "expected behaviour observed"
     }
   }

@@ -126,6 +126,29 @@ def test_agent_loop_fixes_bug_with_scripted_llm(tmp_path):
     assert trace[0]["tool"] == "analyze" and trace[-1]["tool"] == "verify_fix"
 
 
+def test_fault_query_only_for_faults():
+    assert Agent.fault_query({"status": "NO_FAULT"}) is None
+    q = Agent.fault_query({"fault": {"exception": "HardFault", "active_flags": ["INVSTATE", "FORCED"]}})
+    assert q.startswith("HardFault INVSTATE FORCED")
+
+
+@needs_qemu
+def test_fault_triggers_automatic_doc_retrieval(tmp_path):
+    queries = []
+
+    def fake_retriever(q):
+        queries.append(q)
+        return [{"text": "INVSTATE: invalid state", "source": "Doc", "page": 7, "score": 0.9}]
+
+    llm = FakeLLM([("read_uart", {})])
+    t = Target("fw/bug_001", str(tmp_path / "ws"))
+    res = Agent(t, llm, "bug", EXPECTED, retriever=fake_retriever, max_steps=1,
+                trace=str(tmp_path / "t.jsonl"), verbose=False).run()
+    assert len(queries) == 1 and "INVSTATE" in queries[0]
+    assert res["rag_queries"][0]["auto"] is True
+    assert "RELEVANT DOCUMENTATION" in llm.seen[0] and "[Doc p.7]" in llm.seen[0]
+
+
 @needs_qemu
 def test_agent_stops_at_attempt_limit(tmp_path):
     bad = ("apply_patch", {"path": "main.c", "old_text": '  uart_puts("init done\\n");',

@@ -7,6 +7,7 @@ import json
 import time
 
 from agent.analysis import analyze, compare_uart, format_report
+from agent.console import AgentPrinter
 from agent.prompts import NUDGE, SYSTEM, initial_observation
 from tools.target import NO_FAULT
 
@@ -86,16 +87,25 @@ class Agent:
             return self._verify()
         return f"ERROR: unknown tool {name}"
 
-    def _retrieve(self, query):
+    def _retrieve(self, query, auto=False):
         if self.retriever is None:
             return "Documentation retrieval is not available in this configuration."
         hits = self.retriever(query)
-        self.rag_queries.append({"query": query,
+        self.rag_queries.append({"query": query, "auto": auto,
                                  "hits": [{"source": h["source"], "page": h["page"],
                                            "score": h["score"]} for h in hits]})
         if not hits:
             return "No relevant documentation found."
         return "\n\n".join(f"[{h['source']} p.{h['page']}]\n{h['text']}" for h in hits)
+
+    @staticmethod
+    def fault_query(evidence):
+        """Documentation query built from a detected fault, or None if nothing faulted."""
+        f = evidence.get("fault")
+        if not f:
+            return None
+        terms = [f.get("exception", "")] + list(f.get("active_flags", []))
+        return " ".join(t for t in terms if t) + " fault exception cause status register"
 
     def _apply_patch(self, a):
         try:
@@ -132,22 +142,29 @@ class Agent:
                                   "result": result[:3000], "t": round(time.time() - t0, 2)}) + "\n")
             log.flush()
             if self.verbose:
-                print(f"[{step}] {thought[:200]}" if thought else f"[{step}]")
-                print(f"    -> {tool}({json.dumps(args)[:160]})")
-                print(f"    <- {result[:300]!r}")
+                printer.event(step, thought, tool, args, result, time.time() - t0)
+
+        printer = AgentPrinter()
 
         # Observe: read source, build, run, analyse (automatic, before the first LLM call)
         source = self.t.read_source("main.c", 1, 400)
         evidence = analyze(self.t, self.expected)
         report = format_report(evidence, self.expected)
         record(0, "initial observation", "analyze", {}, report)
+        # Hardware-aware RAG: a detected fault always pulls in the matching documentation
+        docs, query = None, self.fault_query(evidence)
+        if query and self.retriever is not None:
+            docs = self._retrieve(query, auto=True)
+            record(0, "fault documentation", "retrieve_docs", {"query": query}, docs)
         messages = [{"role": "system", "content": SYSTEM},
                     {"role": "user", "content": initial_observation(
-                        self.bug, self.expected, source, report)}]
+                        self.bug, self.expected, source, report, docs)}]
 
         step = 0
         try:
             for step in range(1, self.max_steps + 1):
+                if self.verbose:
+                    printer.thinking(step)
                 m = self.llm(messages, TOOLS)
                 messages.append({"role": "assistant", "content": m["content"] or None,
                                  "tool_calls": [{"id": c["id"], "type": "function",

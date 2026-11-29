@@ -15,6 +15,7 @@ def litellm_chat(messages, tools):
     import litellm
 
     litellm.drop_params = True   # ignore settings a model doesn't support
+    litellm.suppress_debug_info = True   # no "Give Feedback / Get Help" banners on retries
     r = litellm.completion(
         model=os.environ["MODEL"], messages=messages, tools=tools, num_retries=6,
     )
